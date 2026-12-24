@@ -349,26 +349,28 @@ check('copy folder path', (await clip()) === '/samples');
   check('contents: its width is remembered', Math.abs((await w()) - a - 70) <= 2, String(await w()));
   // the place being read stays, and the contents follow (without the engine's own scroll anchoring, which WebKit lacks)
   await p.addStyleTag({ content: '#mk-scroller, #mk-scroller * { overflow-anchor: none !important; }' });
+  // the place is put right as the next frame is drawn, which a busy machine can take long over: wait for frames, not only for time
+  const drawn = async (ms) => { await sleep(ms); await p.evaluate(() => new Promise((r) => { let n = 3; const f = () => (n-- ? requestAnimationFrame(f) : setTimeout(r)); f(); })); };
   const at = () => p.evaluate(() => Math.round(window.__at.getBoundingClientRect().top - document.getElementById('mk-scroller').getBoundingClientRect().top));
-  await p.evaluate(() => { const h = [...document.querySelectorAll('#mk-content h2')]; window.__at = h[Math.floor(h.length / 2)]; window.__at.scrollIntoView(); document.getElementById('mk-scroller').scrollTop += 2; }); await sleep(150);
+  await p.evaluate(() => { const h = [...document.querySelectorAll('#mk-content h2')]; window.__at = h[Math.floor(h.length / 2)]; window.__at.scrollIntoView(); document.getElementById('mk-scroller').scrollTop += 2; }); await drawn(150);
   const y0 = await at();
-  await p.mouse.move(edge.x + 70, edge.y); await p.mouse.down(); await p.mouse.move(edge.x + 250, edge.y, { steps: 8 }); await sleep(100); const y1 = await at(); await p.mouse.move(edge.x + 70, edge.y, { steps: 8 }); await p.mouse.up(); await sleep(150);
+  await p.mouse.move(edge.x + 70, edge.y); await p.mouse.down(); await p.mouse.move(edge.x + 250, edge.y, { steps: 8 }); await drawn(100); const y1 = await at(); await p.mouse.move(edge.x + 70, edge.y, { steps: 8 }); await p.mouse.up(); await drawn(150);
   check('contents: resizing keeps the block being read at the top', Math.abs(y1 - y0) < 4 && Math.abs((await at()) - y0) < 4, `${y0} ${y1} ${await at()}`);
-  await p.click('#btn-files'); await sleep(200); const y2 = await at(); await p.click('#btn-files'); await sleep(200);
+  await p.click('#btn-files'); await drawn(200); const y2 = await at(); await p.click('#btn-files'); await drawn(200);
   check('contents: so does opening or closing a panel', Math.abs(y2 - y0) < 4 && Math.abs((await at()) - y0) < 4, `${y0} ${y2} ${await at()}`);
   // the page is scrolled at the very moment its width changes, as when the folder panel opens at start-up
   const jump = (then) => p.evaluate((then) => {
     const sc = document.getElementById('mk-scroller'); window.__at.scrollIntoView(); sc.scrollTop += 2;
     if (then === 'panel') document.getElementById('btn-files').click(); else document.documentElement.style.setProperty('--toc-w', then);
   }, then);
-  const elsewhere = async () => { await p.$eval('#mk-scroller', (e) => { e.scrollTop = 300; }); await sleep(150); };
+  const elsewhere = async () => { await p.$eval('#mk-scroller', (e) => { e.scrollTop = 300; }); await drawn(150); };
   const wasOpen = await p.evaluate(() => document.documentElement.classList.contains('files-open'));
-  if (wasOpen) { await p.click('#btn-files'); await sleep(200); }
-  await elsewhere(); await jump('panel'); await sleep(250);
+  if (wasOpen) { await p.click('#btn-files'); await drawn(200); }
+  await elsewhere(); await jump('panel'); await drawn(250);
   check('contents: a panel that opens as the page is scrolled leaves it at its new place', Math.abs((await at()) - y0) < 4, `${y0} ${await at()}`);
-  await elsewhere(); await jump('300px'); await sleep(150); const y3 = await at(); await p.evaluate(() => document.documentElement.style.setProperty('--toc-w', '420px')); await sleep(150);
+  await elsewhere(); await jump('300px'); await drawn(150); const y3 = await at(); await p.evaluate(() => document.documentElement.style.setProperty('--toc-w', '420px')); await drawn(150);
   check('contents: a new width as the page is scrolled does not take it back, and the place is kept from there', Math.abs(y3 - y0) < 400 && Math.abs((await at()) - y3) < 4, `${y0} ${y3} ${await at()}`);
-  await p.evaluate((w) => document.documentElement.style.setProperty('--toc-w', w), `${a + 70}px`); if (!wasOpen) await p.click('#btn-files'); await sleep(200); // as it was
+  await p.evaluate((w) => document.documentElement.style.setProperty('--toc-w', w), `${a + 70}px`); if (!wasOpen) await p.click('#btn-files'); await drawn(200); // as it was
   await p.mouse.move(edge.x + 70, edge.y); await p.mouse.down(); await p.mouse.move(5, edge.y, { steps: 5 }); await p.mouse.up();
   check('contents: it keeps a least width', (await w()) === 180, String(await w()));
   await p.mouse.dblclick(180, edge.y);
