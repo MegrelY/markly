@@ -206,6 +206,7 @@ export function opened() { return isOpen; }
 
 export async function show({ focus = false } = {}) {
   if (!isOpen) {
+    ctx.holdPlace(); // at start-up the panel can open just as the page is scrolled to where it was read
     isOpen = true; panel.hidden = false; applyWidth();
     root.classList.add('files-open');
     toggleBtn?.setAttribute('aria-pressed', 'true');

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- The text being read could jump when a side panel opened or was resized, if the page had just been scrolled.
+
 ## 1.10.0 — 2026-12-24
 
 ### Added
