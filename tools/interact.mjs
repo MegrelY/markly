@@ -356,6 +356,19 @@ check('copy folder path', (await clip()) === '/samples');
   check('contents: resizing keeps the block being read at the top', Math.abs(y1 - y0) < 4 && Math.abs((await at()) - y0) < 4, `${y0} ${y1} ${await at()}`);
   await p.click('#btn-files'); await sleep(200); const y2 = await at(); await p.click('#btn-files'); await sleep(200);
   check('contents: so does opening or closing a panel', Math.abs(y2 - y0) < 4 && Math.abs((await at()) - y0) < 4, `${y0} ${y2} ${await at()}`);
+  // the page is scrolled at the very moment its width changes, as when the folder panel opens at start-up
+  const jump = (then) => p.evaluate((then) => {
+    const sc = document.getElementById('mk-scroller'); window.__at.scrollIntoView(); sc.scrollTop += 2;
+    if (then === 'panel') document.getElementById('btn-files').click(); else document.documentElement.style.setProperty('--toc-w', then);
+  }, then);
+  const elsewhere = async () => { await p.$eval('#mk-scroller', (e) => { e.scrollTop = 300; }); await sleep(150); };
+  const wasOpen = await p.evaluate(() => document.documentElement.classList.contains('files-open'));
+  if (wasOpen) { await p.click('#btn-files'); await sleep(200); }
+  await elsewhere(); await jump('panel'); await sleep(250);
+  check('contents: a panel that opens as the page is scrolled leaves it at its new place', Math.abs((await at()) - y0) < 4, `${y0} ${await at()}`);
+  await elsewhere(); await jump('300px'); await sleep(150); const y3 = await at(); await p.evaluate(() => document.documentElement.style.setProperty('--toc-w', '420px')); await sleep(150);
+  check('contents: a new width as the page is scrolled does not take it back, and the place is kept from there', Math.abs(y3 - y0) < 400 && Math.abs((await at()) - y3) < 4, `${y0} ${y3} ${await at()}`);
+  await p.evaluate((w) => document.documentElement.style.setProperty('--toc-w', w), `${a + 70}px`); if (!wasOpen) await p.click('#btn-files'); await sleep(200); // as it was
   await p.mouse.move(edge.x + 70, edge.y); await p.mouse.down(); await p.mouse.move(5, edge.y, { steps: 5 }); await p.mouse.up();
   check('contents: it keeps a least width', (await w()) === 180, String(await w()));
   await p.mouse.dblclick(180, edge.y);

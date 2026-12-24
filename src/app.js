@@ -196,11 +196,16 @@ scroller.addEventListener('scroll', () => {
 // When the text gets wider or narrower (a panel opens, closes or is resized, or the window is), the block being read
 // stays at the top. The block is noted as the reader scrolls, before the text is laid out again.
 const HELD = 'p,li,h1,h2,h3,h4,h5,h6,pre,tr,dt,dd,summary,.vl,.mermaid-block,.math-block';
-let held = null, heldWidth = 0, heldTop = -1;
+let held = null, heldWidth = 0, heldTop = -1, seenTop = 0, moved = false;
 function holdPlace() {
-  if (scroller.clientWidth !== heldWidth && heldWidth) return; // laid out anew: the place noted before still counts
+  if (scroller.clientWidth !== heldWidth && heldWidth) { // laid out anew: the place noted before still counts,
+    moved = Math.abs(scroller.scrollTop - seenTop) >= 1; // unless the page was scrolled since: then the code below notes it
+    return;
+  }
+  moved = false;
   if (held?.el.isConnected && Math.abs(scroller.scrollTop - heldTop) < 1) return; // moved by the code below, not by the reader: noting it again would drift
   heldTop = -1;
+  seenTop = scroller.scrollTop;
   held = null;
   if (scroller.scrollTop < 1 || !current) return;
   const box = scroller.getBoundingClientRect(), c = content.getBoundingClientRect(), x = (Math.max(box.left, c.left) + Math.min(box.right, c.right)) / 2;
@@ -219,10 +224,11 @@ new ResizeObserver(() => {
   const first = !heldWidth;
   heldWidth = w;
   if (first) return;
-  if (held?.el.isConnected) {
+  if (moved || !held?.el.isConnected) holdPlace();
+  else {
     const r = held.el.getBoundingClientRect(), top = scroller.getBoundingClientRect().top;
     scroller.scrollTop += held.share === undefined ? r.top - top - held.gap : r.top - top + held.share * r.height;
-    heldTop = scroller.scrollTop;
+    heldTop = seenTop = scroller.scrollTop;
   }
   updateActiveToc();
 }).observe(scroller);
@@ -410,7 +416,7 @@ let filesP = null;
 function loadFiles() {
   filesP ||= import('./files.js').then(async (m) => {
     await m.init({
-      host, LS, toast, fileType, dirname, IS_MAC, modKey, newWindow, winItem, showCtxMenu,
+      host, LS, toast, fileType, dirname, IS_MAC, modKey, newWindow, winItem, showCtxMenu, holdPlace,
       unsafe: (path) => UNSAFE_EXT.test(path),
       openFile: (p) => openFile(p),
       getCurrent: () => current,
